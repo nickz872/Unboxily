@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import Account from "./account";
 
 const themes = [
   {name:"Midnight", box:"#333a70", ribbon:"#e6c88a", backdrop:"#171a33"},
@@ -21,7 +22,7 @@ export default function Studio(){
   const reset=()=>{setGift(initial);choose(0);setReward(false)};
   const style={"--box":box,"--ribbon":ribbon,"--backdrop":themes[theme].backdrop} as CSSProperties;
   return <main>
-    <header className="top"><a className="brand" href="/">unboxily<span>✦</span></a><span className="tag">STUDIO / PROTOTYPE</span></header>
+    <header className="top"><a className="brand" href="/">unboxily<span>✦</span></a><span className="tag">STUDIO / BETA</span></header>
     <section className="intro"><p className="eyebrow">A LITTLE MAGIC GOES A LONG WAY</p><h1>Make a moment.</h1><p>Design a surprise. Add your heart. Give them something to unwrap.</p></section>
     <div className="studio">
       <section className="panel editor" aria-label="Gift customization">
@@ -42,9 +43,9 @@ export default function Studio(){
           {opened ? <div className="letter" aria-live="polite"><span className="heart" aria-hidden="true">♥</span><p>{gift.message||"A little something for you."}</p>{gift.sender&&<small>With love, {gift.sender}</small>}{reward&&<div className="coupon">☕ Sample coffee voucher<br/><small>Preview only · not redeemable</small></div>}</div> : <div className="present" aria-hidden="true"><div className="bow"><i/><i/></div><div className="lid"/><div className="boxbody"/></div>}
           <button className="unwrap" onClick={()=>setOpened(x=>!x)}>{opened?"Wrap it again":"Unwrap your gift ✦"}</button>
         </div>
-        <div className="bottom"><div><strong>Basic box · $4.99</strong><small>Proposed launch price</small></div><button disabled title="Checkout not connected yet">Publish — coming soon</button></div>
+        <Account gift={{...gift,box_color:box,ribbon_color:ribbon}}/>
       </section>
     </div>
-    <footer>Don't just send a message. Send a moment. <span>•</span> Prototype: no personal data is sent or saved.</footer>
+    <footer>Don't just send a message. Send a moment. <span>•</span> Beta: saved gifts are private. Checkout is not yet enabled.</footer>
   </main>;
 }
