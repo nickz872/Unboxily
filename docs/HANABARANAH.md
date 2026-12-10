@@ -20,6 +20,21 @@ The private local demo at `/hanabaranah/test` uses one test card and two network
 
 The local integration test in `supabase/tests/hanabaranah-network.mjs` expects Next.js on loopback port 3128, the Edge Function on 3129, and PostgREST on 54333. Set `HANABARANAH_TEST_ADMIN_SECRET` and `HANABARANAH_TEST_DB_KEY` for the disposable database and run the file with Node.
 
+## Sandbox onboarding and Stripe test mode
+
+Migrations `20261210020000_hanabaranah_merchant_onboarding.sql` and `20261210020100_hanabaranah_stripe_test_mode.sql` add these workflows. Real identity checks, email delivery, payments and payouts stay disabled.
+
+- **Merchant onboarding** (Edge Function routes `join-start`, `join-confirm`, `join-accept`, `join-verify`, signed-in Supabase user required, also reachable at `/api/hanabaranah/giftcards/<route>` on previews):
+  1. `join-start {business_name}` creates a self-service merchant, not yet in the network, with the user as owner, and issues a 6-digit code (10 minutes, at most 5 per hour). There is no email provider yet, so test mode returns the code as `sandbox_code`.
+  2. `join-confirm {member_id, code}`: five wrong tries lock the code.
+  3. `join-accept {member_id, version}` accepts only the terms version currently in effect (seeded `sample-v1`, sample text).
+  4. `join-verify {member_id, identity_fixture: "test_verified" | "test_rejected", payout_last4}` records a test-mode result. Live results are refused. A verified owner gets the merchant's `mk_` key once and the merchant joins the network.
+- **Server-side rules on every cash-out** (ledger trigger): a self-service merchant must have a verified owner who accepted the current terms. Cardholders cannot cash out at a merchant they own or belong to, matched by account id or by email. Each cash-out queues a `simulated` payout row; no money moves.
+- **Stripe test-mode issuance:** `checkout {amount_cents (1000-100000), giftee_email?}` stores code hashes on a pending `hanabaranah_orders` row, creates a test Checkout Session, and returns the codes once. They stay inert until payment. The signed `checkout.session.completed` webhook (`stripe-webhook` route) issues the card through `fulfill_hanabaranah_order`. `stripe_events` makes a replayed event, or a second event for the same session, issue nothing new. Live keys, sessions and events are refused.
+- **Refunds:** admin `refund {payment_intent, amount_cents?}` caps the Stripe refund at the unspent balance (`hanabaranah_refund_quote`). The signed `refund.created` webhook applies it once. A refund larger than the unspent balance, including one made in the Stripe dashboard, is not applied; it is logged to `audit_log` as `refund_exceeds_unspent`.
+- Edge Function secrets: `GIFT_HMAC_KEY`, `ADMIN_SECRET`, `HANABARANAH_TEST_MODE=true`, `STRIPE_SECRET_KEY` (must be `sk_test_`/`rk_test_`), `STRIPE_WEBHOOK_SECRET`, `APP_BASE_URL`. Point the Stripe test webhook at `<project>/functions/v1/giftcards/stripe-webhook` for `checkout.session.completed` and `refund.created`.
+- Regression: `supabase/tests/hanabaranah-onboarding-stripe.sql` (psql, disposable migrated database, rolls back).
+
 ## Before taking real money
 
 Hanabaranah's proposed cards hold value redeemable across unaffiliated merchants. Work with a licensed payments partner and obtain processor approval, merchant terms, and legal review before enabling funded issuance or payouts.

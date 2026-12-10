@@ -11,8 +11,14 @@ export function hanabaranahTestTarget() {
   return target;
 }
 
+export const hanabaranahActions = [
+  "view", "redeem", "checkout", "join-start", "join-confirm", "join-accept", "join-verify",
+] as const;
+export type HanabaranahAction = (typeof hanabaranahActions)[number];
+
 export async function callHanabaranahTest(
-  target: URL, action: "view" | "redeem", body: object, merchantKey?: string | null,
+  target: URL, action: HanabaranahAction, body: object, merchantKey?: string | null,
+  authorization?: string | null,
 ) {
   const endpoint = new URL(target);
   endpoint.pathname = endpoint.pathname.replace(/\/$/, "") + "/" + action;
@@ -20,7 +26,11 @@ export async function callHanabaranahTest(
     method: "POST",
     cache: "no-store",
     redirect: "error",
-    headers: { "Content-Type": "application/json", ...(merchantKey ? { "x-merchant-key": merchantKey } : {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(merchantKey ? { "x-merchant-key": merchantKey } : {}),
+      ...(authorization ? { Authorization: authorization } : {}),
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(8000),
   });
