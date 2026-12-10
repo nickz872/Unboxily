@@ -31,9 +31,30 @@ Migrations `20261210020000_hanabaranah_merchant_onboarding.sql` and `20261210020
   4. `join-verify {member_id, identity_fixture: "test_verified" | "test_rejected", payout_last4}` records a test-mode result. Live results are refused. A verified owner gets the merchant's `mk_` key once and the merchant joins the network.
 - **Server-side rules on every cash-out** (ledger trigger): a self-service merchant must have a verified owner who accepted the current terms. Cardholders cannot cash out at a merchant they own or belong to, matched by account id or by email. Each cash-out queues a `simulated` payout row; no money moves.
 - **Stripe test-mode issuance:** `checkout {amount_cents (1000-100000), giftee_email?}` stores code hashes on a pending `hanabaranah_orders` row, creates a test Checkout Session, and returns the codes once. They stay inert until payment. The signed `checkout.session.completed` webhook (`stripe-webhook` route) issues the card through `fulfill_hanabaranah_order`. `stripe_events` makes a replayed event, or a second event for the same session, issue nothing new. Live keys, sessions and events are refused.
-- **Refunds:** admin `refund {payment_intent, amount_cents?}` caps the Stripe refund at the unspent balance (`hanabaranah_refund_quote`). The signed `refund.created` webhook applies it once. A refund larger than the unspent balance, including one made in the Stripe dashboard, is not applied; it is logged to `audit_log` as `refund_exceeds_unspent`.
+- **Refunds:** see *Refund reservations* below.
 - Edge Function secrets: `GIFT_HMAC_KEY`, `ADMIN_SECRET`, `HANABARANAH_TEST_MODE=true`, `STRIPE_SECRET_KEY` (must be `sk_test_`/`rk_test_`), `STRIPE_WEBHOOK_SECRET`, `APP_BASE_URL`. Point the Stripe test webhook at `<project>/functions/v1/giftcards/stripe-webhook` for `checkout.session.completed` and `refund.created`.
 - Regression: `supabase/tests/hanabaranah-onboarding-stripe.sql` (psql, disposable migrated database, rolls back).
+
+## Refund reservations (test mode)
+
+Migration `20261210030000_hanabaranah_refund_reservations.sql` makes sandbox refunds safe against cash-outs that happen at the same time.
+
+1. **Reserve first.** Admin `refund {payment_intent, request_key, amount_cents?}` calls `reserve_hanabaranah_refund` under the card's row lock. The amount is capped at balance minus existing holds and added to `gift_cards.reserved_cents`. Retrying with the same `request_key` reuses the reservation.
+2. **Cash-outs spend only the unreserved balance.** `redeem_card` checks `balance_cents - reserved_cents`. A check constraint keeps `reserved_cents <= balance_cents`.
+3. **Call Stripe** with the reservation id as the idempotency key and in refund metadata (`hanabaranah_reservation`).
+   - On success, the refund id is attached and the hold stays until the webhook arrives.
+   - On a definite rejection (400/402/404), the hold is released.
+   - On a timeout, network error, 409, 429 or 5xx, the outcome is unknown: the hold stays, and the route answers 502 so the caller retries with the same `request_key`.
+4. **Webhooks** `refund.created`, `refund.updated` and `refund.failed` go through `record_hanabaranah_refund_event`:
+   - `succeeded` settles once: the balance is debited and one `refund` ledger entry is written.
+   - `failed` or `canceled` releases the hold.
+   - `pending` keeps the hold.
+   - Replays are dropped through `stripe_events`. Settled and released are final. Older events (by `event.created`) never undo newer ones.
+   - A failure after settlement, or a success after release, is not applied; it is logged to `audit_log` for review.
+   - A refund for an order that is not fulfilled yet returns 409 without being recorded, so Stripe retries it. Refunds for other products are acknowledged and ignored.
+   - Dashboard refunds without a reservation are held or settled if the available balance covers them, and are otherwise logged as `refund_exceeds_unspent`.
+
+Tests (all local, disposable database, Stripe mocked): `supabase/tests/hanabaranah-refund-reservations.sql` (psql), `supabase/tests/hanabaranah-refund-race.sh` (real concurrent sessions; commits data), and `supabase/tests/hanabaranah-refund-edge-mock.mjs` (runs the Edge Function in Node against local Postgres with a mocked Stripe).
 
 ## Before taking real money
 

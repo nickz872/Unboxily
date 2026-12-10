@@ -7,6 +7,15 @@ insert into auth.users (id, email) values
   ('22000000-0000-4000-8000-000000000002', 'buyer@family.test'),
   ('22000000-0000-4000-8000-000000000003', 'giftee@family.test');
 
+-- Each check is its own statement: Postgres does not promise left-to-right evaluation inside OR.
+create function pg_temp.expect(actual text, expected text, label text) returns void
+language plpgsql as $$
+begin
+  if actual is distinct from expected then
+    raise exception '%: expected %, got %', label, expected, actual;
+  end if;
+end $$;
+
 set local role service_role;
 
 do $$
@@ -109,12 +118,10 @@ begin
   card_uuid := (result->>'card_id')::uuid;
   if result->>'status' <> 'ok' then raise exception 'Issuance failed'; end if;
   -- Webhook replay and a second event for the same session both issue nothing new.
-  if public.fulfill_hanabaranah_order('evt_QA_paid', 'cs_test_QA1', 'pi_QA1', 5000, 'usd', false)->>'status' <> 'duplicate'
-    or public.fulfill_hanabaranah_order('evt_QA_paid_again', 'cs_test_QA1', 'pi_QA1', 5000, 'usd', false)->>'status' <> 'duplicate'
-    or (select count(*) from public.gift_cards where test_reference = 'test_cs_test_QA1') <> 1
-    or (select balance_cents from public.gift_cards where id = card_uuid) <> 5000 then
-    raise exception 'Webhook replay changed issuance';
-  end if;
+  perform pg_temp.expect(public.fulfill_hanabaranah_order('evt_QA_paid', 'cs_test_QA1', 'pi_QA1', 5000, 'usd', false)->>'status', 'duplicate', 'replayed event');
+  perform pg_temp.expect(public.fulfill_hanabaranah_order('evt_QA_paid_again', 'cs_test_QA1', 'pi_QA1', 5000, 'usd', false)->>'status', 'duplicate', 'second event, same session');
+  perform pg_temp.expect((select count(*) from public.gift_cards where test_reference = 'test_cs_test_QA1')::text, '1', 'cards issued');
+  perform pg_temp.expect((select balance_cents from public.gift_cards where id = card_uuid)::text, '5000', 'balance after replay');
 
   -- ---------- cash-out rules ----------
   -- Self-cash-out by email: the recipient's own shop is refused.
@@ -134,28 +141,29 @@ begin
 
   -- Double tap: one cash-out, one simulated payout.
   result := public.redeem_card(recipient, shop_key, 2000, 'tap');
-  if result->>'status' <> 'ok' or result->>'balance_after' <> '3000'
-    or public.redeem_card(recipient, shop_key, 2000, 'tap')->>'status' <> 'duplicate'
-    or (select count(*) from public.payouts p join public.ledger l on l.id = p.redemption_id where l.card_id = card_uuid) <> 1 then
-    raise exception 'Double tap moved money twice';
-  end if;
+  perform pg_temp.expect(result->>'status', 'ok', 'first tap');
+  perform pg_temp.expect(result->>'balance_after', '3000', 'balance after first tap');
+  perform pg_temp.expect(public.redeem_card(recipient, shop_key, 2000, 'tap')->>'status', 'duplicate', 'second tap');
+  perform pg_temp.expect((select count(*) from public.payouts p join public.ledger l on l.id = p.redemption_id where l.card_id = card_uuid)::text, '1', 'simulated payouts');
 
   -- ---------- refunds after a partial cash-out ----------
   if (public.hanabaranah_refund_quote('pi_QA1')->>'refundable_cents')::int <> 3000 then
     raise exception 'Refund quote is not the unspent balance';
   end if;
-  result := public.apply_hanabaranah_stripe_refund('evt_QA_refund_big', 're_QA_big', 'pi_QA1', 5000, false);
-  if result->>'status' <> 'rejected_exceeds_unspent'
+  -- A dashboard refund larger than what is available is not applied.
+  result := public.record_hanabaranah_refund_event('evt_QA_refund_big', 100, 're_QA_big', 'pi_QA1', 5000, 'succeeded', null, false);
+  if result->>'status' <> 'rejected_exceeds_available'
     or (select balance_cents from public.gift_cards where id = card_uuid) <> 3000 then
     raise exception 'Refund larger than the unspent balance was applied';
   end if;
-  result := public.apply_hanabaranah_stripe_refund('evt_QA_refund', 're_QA_ok', 'pi_QA1', 3000, false);
-  if result->>'status' <> 'ok' or result->>'balance_after' <> '0'
-    or public.apply_hanabaranah_stripe_refund('evt_QA_refund', 're_QA_ok', 'pi_QA1', 3000, false)->>'status' <> 'duplicate'
-    or public.apply_hanabaranah_stripe_refund('evt_QA_refund_retry', 're_QA_ok', 'pi_QA1', 3000, false)->>'status' <> 'duplicate'
-    or (select status from public.gift_cards where id = card_uuid) <> 'void' then
-    raise exception 'Refund replay changed the balance';
-  end if;
+  -- Reserve, then settle once; replays and a second event change nothing.
+  result := public.reserve_hanabaranah_refund('pi_QA1', null, 'qa-refund-1');
+  perform public.attach_hanabaranah_refund((result->>'reservation_id')::uuid, 're_QA_ok');
+  perform pg_temp.expect(public.record_hanabaranah_refund_event('evt_QA_refund', 101, 're_QA_ok', 'pi_QA1', 3000, 'succeeded', null, false)->>'status', 'settled', 'refund settles');
+  perform pg_temp.expect(public.record_hanabaranah_refund_event('evt_QA_refund', 101, 're_QA_ok', 'pi_QA1', 3000, 'succeeded', null, false)->>'status', 'duplicate', 'refund event replay');
+  perform pg_temp.expect(public.record_hanabaranah_refund_event('evt_QA_refund_retry', 102, 're_QA_ok', 'pi_QA1', 3000, 'succeeded', null, false)->>'status', 'already_settled', 'second refund event');
+  perform pg_temp.expect((select balance_cents from public.gift_cards where id = card_uuid)::text, '0', 'balance after refund');
+  perform pg_temp.expect((select status from public.gift_cards where id = card_uuid), 'void', 'card status after refund');
 
   if not public.verify_chain(card_uuid)
     or (select count(*) from public.ledger where card_id = card_uuid) <> 3 then

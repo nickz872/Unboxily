@@ -116,6 +116,41 @@ async function stripe(path: string, form: Record<string, string>, idempotencyKey
   return data;
 }
 
+// Refund calls must tell a definite rejection apart from an unknown outcome.
+type StripeOutcome = { kind: "ok"; data: any } | { kind: "rejected"; status: number } | { kind: "unknown" };
+async function stripeRefundCall(form: Record<string, string>, idempotencyKey: string): Promise<StripeOutcome> {
+  try {
+    const response = await fetch("https://api.stripe.com/v1/refunds", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${stripeTestKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": idempotencyKey,
+      },
+      body: new URLSearchParams(form),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await response.json().catch(() => null);
+    if (response.ok && data?.id) return { kind: "ok", data };
+    // 400/402/404: Stripe refused and created no refund. Anything else (409, 429, 5xx) is unknown.
+    if ([400, 402, 404].includes(response.status)) return { kind: "rejected", status: response.status };
+    return { kind: "unknown" };
+  } catch {
+    return { kind: "unknown" };   // timeout or network error: the refund may exist
+  }
+}
+
+// True when a PaymentIntent belongs to a Hanabaranah order (set at checkout).
+async function isHanabaranahPayment(paymentIntent: string) {
+  const response = await fetch(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(paymentIntent)}`, {
+    headers: { Authorization: `Bearer ${stripeTestKey}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error("Stripe lookup failed");
+  const data = await response.json();
+  return typeof data?.metadata?.hanabaranah_order === "string";
+}
+
 async function handleStripeWebhook(req: Request) {
   const raw = await req.text();
   if (!await stripeSignatureValid(raw, req.headers.get("stripe-signature"))) {
@@ -132,14 +167,22 @@ async function handleStripeWebhook(req: Request) {
     });
     return result.error ?? json({ received: true, ...result.data });
   }
-  // Covers refunds made through /refund and in the Stripe dashboard. Refunds for other
-  // products return 404 from the database and are acknowledged without changes.
-  if (event.type === "refund.created" && typeof object.payment_intent === "string") {
-    const result = await database("rpc/apply_hanabaranah_stripe_refund", {
-      p_event: event.id, p_refund: object.id, p_payment_intent: object.payment_intent,
-      p_amount: object.amount, p_livemode: false,
+  // Refund lifecycle (refunds from /refund and from the Stripe dashboard). The database
+  // settles once on "succeeded", releases on "failed"/"canceled", keeps the hold otherwise,
+  // and ignores replays (stripe_events) and stale events (event.created).
+  if (["refund.created", "refund.updated", "refund.failed"].includes(event.type)
+    && object.object === "refund" && typeof object.payment_intent === "string") {
+    const reservation = typeof object.metadata?.hanabaranah_reservation === "string"
+      && uuidPattern.test(object.metadata.hanabaranah_reservation) ? object.metadata.hanabaranah_reservation : null;
+    const result = await database("rpc/record_hanabaranah_refund_event", {
+      p_event: event.id, p_event_created: event.created, p_refund: object.id,
+      p_payment_intent: object.payment_intent, p_amount: object.amount, p_status: object.status,
+      p_reservation: reservation, p_livemode: false,
     });
-    if (result.error?.status === 404) return json({ received: true, ignored: "not a Hanabaranah payment" });
+    if (result.error?.status === 409 && !reservation && !await isHanabaranahPayment(object.payment_intent)) {
+      return json({ received: true, ignored: "not a Hanabaranah payment" });
+    }
+    // A 409 for a Hanabaranah order that is not fulfilled yet makes Stripe retry later.
     return result.error ?? json({ received: true, ...result.data });
   }
   return json({ received: true, ignored: event.type });
@@ -243,21 +286,42 @@ Deno.serve(async (req) => {
     if (route === "refund") {
       if (!stripeTestKey) return json({ error: "Stripe test mode is not configured" }, 503);
       const pi = body.payment_intent;
+      const requestKey = body.request_key;
       if (typeof pi !== "string" || !/^pi_[A-Za-z0-9_]{1,200}$/.test(pi)
+        || typeof requestKey !== "string" || !/^[A-Za-z0-9_:-]{1,160}$/.test(requestKey)
         || (body.amount_cents !== undefined && (!Number.isInteger(body.amount_cents) || body.amount_cents < 1))) {
-        return json({ error: "Invalid refund request" }, 400);
+        return json({ error: "Invalid refund request: payment_intent and request_key are required" }, 400);
       }
-      const quote = await database("rpc/hanabaranah_refund_quote", { p_payment_intent: pi });
-      if (quote.error) return quote.error;
-      if (!quote.data) return json({ error: "Paid order not found" }, 404);
-      const refundable = quote.data.refundable_cents as number;
-      const amount = Math.min(body.amount_cents ?? refundable, refundable);
-      if (amount < 1) return json({ error: "Nothing left to refund" }, 409);
-      const refund = await stripe("refunds", {
-        payment_intent: pi, amount: String(amount), "metadata[hanabaranah_card]": quote.data.card_id,
-      }, `hanabaranah-refund-${quote.data.card_id}-${amount}-${refundable}`);
-      // The balance changes when the signed refund.created webhook arrives.
-      return json({ refund_id: refund.id, amount_cents: amount, capped: amount < (body.amount_cents ?? amount) }, 202);
+      // 1. Reserve the refundable amount under the card lock. Retries with the same request_key reuse it.
+      const reserved = await database("rpc/reserve_hanabaranah_refund", {
+        p_payment_intent: pi, p_requested: body.amount_cents ?? null, p_request_key: requestKey,
+      });
+      if (reserved.error) return reserved.error;
+      const r = reserved.data;
+      if (r.state !== "reserved") return json({ reservation_id: r.reservation_id, state: r.state, amount_cents: r.amount_cents });
+
+      // 2. Ask Stripe. The reservation id is the idempotency key, so a retry never refunds twice.
+      const outcome = await stripeRefundCall({
+        payment_intent: pi, amount: String(r.amount_cents),
+        "metadata[hanabaranah_card]": r.card_id, "metadata[hanabaranah_reservation]": r.reservation_id,
+      }, `hanabaranah-refund-${r.reservation_id}`);
+
+      if (outcome.kind === "ok") {
+        const attached = await database("rpc/attach_hanabaranah_refund", { p_reservation: r.reservation_id, p_refund: outcome.data.id });
+        if (attached.error) return attached.error;
+        // 3a. The hold settles or releases when the signed refund webhook reports the outcome.
+        return json({ reservation_id: r.reservation_id, refund_id: outcome.data.id, amount_cents: r.amount_cents,
+          capped: r.capped === true, state: "reserved", stripe_status: outcome.data.status }, 202);
+      }
+      if (outcome.kind === "rejected") {
+        // 3b. Stripe definitely created no refund: give the money back to the card.
+        const released = await database("rpc/release_hanabaranah_refund", { p_reservation: r.reservation_id });
+        if (released.error) return released.error;
+        return json({ error: "Stripe rejected the refund", reservation_id: r.reservation_id, state: "released" }, 409);
+      }
+      // 3c. Unknown outcome: keep the hold. Retry with the same request_key, or wait for the webhook.
+      return json({ error: "Refund outcome unknown; the amount stays reserved. Retry with the same request_key.",
+        reservation_id: r.reservation_id, state: "reserved" }, 502);
     }
 
     // ---------- sandbox merchant onboarding (signed-in user) ----------
