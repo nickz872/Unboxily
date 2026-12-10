@@ -115,8 +115,8 @@ button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
   </div>
   <div class="tiles">
    <button class="t4 t-gift" data-go="gift"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="16" width="28" height="19" rx="3" fill="#fff"/><rect x="4" y="10" width="32" height="8" rx="3" fill="#ffe3dd"/><rect x="17.5" y="10" width="5" height="25" fill="#c2361f"/></svg><b>Gift card</b><small>Cash out at any Hanabaranah merchant.</small><span class="badge">$10–$1,000</span></button>
-   <button class="t4 t-check" data-go="check"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="9" width="32" height="22" rx="4" fill="#fff"/><rect x="4" y="14" width="32" height="5" fill="#0f2228"/><rect x="9" y="23" width="12" height="3" rx="1.5" fill="#1fa88a"/></svg><b>Check balance</b><small>Any card code works.</small><span class="badge">Read-only</span></button>
-   <button class="t4 t-merch" data-go="merchant"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 15 8 7h24l3 8z" fill="#ff5a43"/><rect x="7" y="15" width="26" height="18" rx="2" fill="#fff"/><rect x="16" y="22" width="8" height="11" fill="#0f2228"/></svg><b>Accept a card</b><small>For network merchants.</small><span class="badge">Merchants</span></button>
+   <button class="t4 t-check" data-go="check"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="9" width="32" height="22" rx="4" fill="#fff"/><rect x="4" y="14" width="32" height="5" fill="#0f2228"/><rect x="9" y="23" width="12" height="3" rx="1.5" fill="#1fa88a"/></svg><b>Recipient balance</b><small>Check a code or try a sample.</small><span class="badge">Read-only</span></button>
+   <button class="t4 t-merch" data-go="merchant"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 15 8 7h24l3 8z" fill="#ff5a43"/><rect x="7" y="15" width="26" height="18" rx="2" fill="#fff"/><rect x="16" y="22" width="8" height="11" fill="#0f2228"/></svg><b>Merchant demo</b><small>Set up and redeem test credit.</small><span class="badge">Sandbox</span></button>
   </div>
   <p class="fine">Prototype: payments, emails, identity checks and the ledger are simulated in this browser.</p>
  </div>
@@ -248,6 +248,14 @@ td code{padding:2px 4px;display:inline}
 .test-payment{margin:12px 0 16px;padding:0 12px;border:1px solid var(--line);border-radius:12px}
 .test-payment dt{color:var(--mute)}.test-payment dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .receipt-ref{overflow-wrap:anywhere}
+.test-tools{margin-top:16px}
+.test-tools summary{min-height:44px;padding:11px 0;cursor:pointer;font-weight:700}
+.test-tools .card{margin-top:10px}
+.flow-result{scroll-margin-top:72px}
+.flow-result .bal{margin-top:10px}
+.flow-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.flow-tools .btn{min-height:44px}
+.onboarding-status{margin-bottom:16px}
 </style>
 
 <section class="view" id="vDetails">
@@ -311,27 +319,54 @@ td code{padding:2px 4px;display:inline}
 </section>
 
 <section class="view" id="vCheck">
- <div class="vbar"><button class="ib" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><h2>Check a balance</h2></div>
+ <div class="vbar"><button class="ib" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg></button><h2 id="checkTitle" tabindex="-1">Recipient balance</h2><span class="sandbox-label">Sandbox</span></div>
  <div class="vb two">
-  <div class="card"><h3>Enter a card code</h3><p class="note">Any code works: the recipient's (gt_), the buyer's receipt (gf_) or the shop's copy (mv_). Checking never spends money.</p>
-   <input class="f" id="chkCode" placeholder="gt_…" autocomplete="off" spellcheck="false"><button class="big" id="chkBtn">Check balance</button><div class="err" id="chkErr"></div>
-   <span class="lab">Your demo cards</span><div class="chips" id="chkChips"></div></div>
+  <div class="card">
+   <h3>Check your test gift</h3>
+   <form id="checkForm">
+    <label class="lab" for="chkCode">Card code</label>
+    <input class="f" id="chkCode" placeholder="gt_…" autocomplete="off" spellcheck="false" aria-describedby="chkErr">
+    <button class="big" type="submit">Check balance</button>
+    <div class="err" id="chkErr" role="alert"></div>
+   </form>
+   <div class="flow-tools"><button class="btn" id="chkSample">Use a sample code</button></div>
+   <div id="chkSaved" hidden><span class="lab">Cards on this device</span><div class="chips" id="chkChips"></div></div>
+  </div>
   <div id="chkOut"></div>
  </div>
 </section>
 
 <section class="view" id="vMerchant">
- <div class="vbar"><button class="ib" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><h2>Accept a card</h2></div>
+ <div class="vbar"><button class="ib" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg></button><h2 id="merchantTitle" tabindex="-1">Merchant demo</h2><span class="sandbox-label">Sandbox</span></div>
  <div class="vb two">
-  <div class="card"><h3>Cash out a Hanabaranah card</h3>
-   <div class="demo" id="memBar"></div>
-   <label class="lab" for="mCode">Recipient's code (scan or paste)</label><input class="f" id="mCode" placeholder="gt_…" autocomplete="off" spellcheck="false">
-   <div class="chips" id="mChips" style="margin-top:8px"></div>
-   <label class="lab" for="mAmt">Amount to cash out (USD)</label><input class="f" id="mAmt" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="25.00">
-   <button class="big" id="mRedeem">Accept &amp; cash out</button>
-   <button class="big ghost" id="mDouble">Simulate a double tap (same request twice)</button>
-   <div class="err" id="mErr"></div>
-   <p class="demo" style="margin-top:10px">First time here? Joining the network happens right inside this step and only once: email confirmation, terms, and identity and payout verification.</p></div>
+  <div class="card">
+   <section class="onboarding-status" aria-labelledby="onboardingTitle">
+    <h3 id="onboardingTitle">Merchant onboarding</h3>
+    <p id="memBar" role="status"></p>
+    <button class="btn p" id="mJoin">Set up demo merchant</button>
+   </section>
+   <h3>Redeem a test gift</h3>
+   <p class="note">Redemptions update the sample balance in this browser.</p>
+   <form id="merchantForm">
+    <label class="lab" for="mCode">Recipient code</label>
+    <input class="f" id="mCode" placeholder="gt_…" autocomplete="off" spellcheck="false">
+    <div id="mSaved" hidden><span class="lab">Cards on this device</span><div class="chips" id="mChips"></div></div>
+    <label class="lab" for="mAmt">Amount to redeem (USD)</label>
+    <input class="f" id="mAmt" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="5.00">
+    <div class="flow-tools"><button class="btn" id="mSample" type="button">Load sample redemption</button></div>
+    <button class="big" id="mRedeem" type="submit" disabled>Redeem test credit</button>
+    <div class="err" id="mErr" role="alert"></div>
+    <div class="status" id="mStatus" role="status"></div>
+   </form>
+   <details class="test-tools" id="mTestTools">
+    <summary>Test tools</summary>
+    <div class="flow-tools">
+     <button class="btn" id="mDouble" disabled>Simulate a double tap</button>
+     <button class="btn" id="mLeave" hidden>Switch demo merchant</button>
+    </div>
+    <div id="mTestLog"></div>
+   </details>
+  </div>
   <div id="mOut"></div>
  </div>
 </section>
@@ -343,17 +378,15 @@ td code{padding:2px 4px;display:inline}
 .agree{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px}.agree input{width:22px;height:22px;accent-color:var(--ac);flex:none}
 .otp{letter-spacing:.5em;text-align:center;font-size:24px!important;font-variant-numeric:tabular-nums}
 </style>
-<div class="modal" id="joinModal" role="dialog" aria-modal="true" aria-labelledby="jh">
+<dialog class="studio-dialog" id="joinModal" aria-labelledby="jh">
  <div class="sheet"><h2 id="jh">Join the network <button class="ib" id="jClose" aria-label="Cancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
-  <div class="jsteps" id="jSteps"></div><div id="jBody"></div><div class="err" id="jErr"></div></div>
-</div>
+  <p class="note" id="jStage"></p><div class="jsteps" id="jSteps" aria-hidden="true"></div><div id="jBody"></div><div class="err" id="jErr" role="alert"></div></div>
+</dialog>
 
 <!-- download modal (holiday + any card) -->
 <style>
-.modal{position:fixed;inset:0;background:rgba(5,15,10,.55);display:none;place-items:end center;z-index:20}
-.modal.open{display:grid}
 .sheet{background:var(--bg);width:min(560px,100%);max-height:92dvh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 22px}
-@media(min-width:700px){.modal{place-items:center}.sheet{border-radius:18px}}
+@media(min-width:700px){.sheet{border-radius:18px}}
 .sheet h2{margin:0 0 12px;font:400 24px "DM Serif Display",Georgia,serif;display:flex;justify-content:space-between;align-items:center}
 .studio-dialog{border:0;padding:0;background:transparent;color:inherit;width:min(560px,100%);max-width:100%;max-height:100%;margin:auto auto 0;overflow:visible}
 .studio-dialog::backdrop{background:rgba(5,15,10,.55)}
@@ -751,7 +784,9 @@ function renderHolidayHome(){
 }
 function show(v){for(const k in VIEWS)$(VIEWS[k]).classList.toggle('on',k===v);$('#app').inert=v!=='studio';
  if(v==='home')renderHolidayHome();if(v==='studio')requestAnimationFrame(fit);if(v==='details')renderDetails();if(v==='pay')renderPay();if(v==='check')renderCheck();if(v==='merchant')renderMerchant();window.scrollTo(0,0);
- if(v==='pay'||v==='done')$(v==='pay'?'#payTitle':'#doneTitle').focus({preventScroll:true})}
+ const title={pay:'#payTitle',done:'#doneTitle',check:'#checkTitle',merchant:'#merchantTitle'}[v];
+ if(title){$(VIEWS[v]).scrollTop=0;$(title).focus({preventScroll:true})}
+}
 function setMode(m){
  mode=m;
  const draft=m==='holiday'?holidayDraft:LS.get('hgs.draft.gift',null);
@@ -852,7 +887,7 @@ function renderDone(){const c=findCard(lastCard);if(!c)return;
  $('#doneBalance').textContent=money(c.balance);
  $('#doneReceipt').textContent=c.payment;
  $$('#rtabs button').forEach(b=>b.classList.toggle('on',b.dataset.r===rtab));const R=$('#rbody');
- if(rtab==='ledger'){R.innerHTML=ledgerHTML(c);bindVerify(c);return}
+ if(rtab==='ledger'){R.innerHTML=ledgerHTML(c);bindVerify(R);return}
  const [title,,can,note]=ROLE[rtab],code=c.tokens[rtab];
  R.innerHTML=`<div class="card two" style="display:grid;gap:16px">${rtab==='giftee'?`<img src="${c.img||''}" alt="Gift card design" style="width:100%;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.15)">`:''}
   <div class="tok"><div><span class="pill ${rtab==='giftee'?'':'g'}">${title}</span></div>
@@ -875,39 +910,168 @@ function composeGift(c){return new Promise(res=>{const im=new Image();im.onload=
 function ledgerHTML(c){return`<div class="card"><h3>Transaction ledger</h3><p class="note">Each entry includes the fingerprint (SHA-256) of the entry before it, starting from the genesis entry. Changing any past entry breaks the chain.</p>
  <div class="scroll"><table><thead><tr><th>When</th><th>Type</th><th class="n">Amount</th><th class="n">Balance</th><th>Fingerprint</th></tr></thead><tbody>${c.ledger.map((r,i)=>`<tr><td>${new Date(r.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td>${i===0?'Genesis · ':''}${r.kind}${r.kind==='redeem'?' · '+esc(shop(r.shop).name):''}</td><td class="n">${r.amount<0?'−':''}${money(Math.abs(r.amount))}</td><td class="n">${money(r.bal)}</td><td><code>${r.hash.slice(0,12)}…</code></td></tr>`).join('')}</tbody></table></div>
  <div class="acts"><button class="btn" data-verify="${c.id}">Verify chain</button><span class="status" id="vst"></span></div></div>`}
-function bindVerify(){$$('[data-verify]').forEach(b=>b.onclick=async()=>{const ok=await verify(findCard(b.dataset.verify));const s=b.parentElement.querySelector('.status');s.textContent=ok?'Chain intact — every entry matches.':'Chain broken — history was altered.';s.className='status '+(ok?'ok':'err')})}
+function bindVerify(root=document){root.querySelectorAll('[data-verify]').forEach(b=>b.onclick=async()=>{const ok=await verify(findCard(b.dataset.verify));const s=b.parentElement.querySelector('.status');s.textContent=ok?'Chain intact — every entry matches.':'Chain broken — history was altered.';s.className='status '+(ok?'ok':'err')})}
 
 /* ---------- lookup helpers ---------- */
 function byCode(code){code=String(code||'').trim();for(const c of DB.cards)for(const r in c.tokens)if(c.tokens[r]===code)return{c,role:r};return null}
-function demoChips(sel,role){const el=$(sel);const cs=DB.cards.slice(-6).reverse();el.innerHTML=cs.length?cs.map(c=>`<button data-code="${esc(c.tokens[role])}">${esc(c.to.name)} · ${money(c.balance)}</button>`).join(''):'<span class="note">Buy a gift card first to get demo codes.</span>'}
+function demoChips(prefix){
+ const cards=DB.cards.filter(card=>!card.sample).slice(-6).reverse();
+ $('#' + prefix + 'Saved').hidden=!cards.length;
+ $('#' + prefix + 'Chips').innerHTML=cards.map(c=>`<button type="button" data-code="${esc(c.tokens.giftee)}">${esc(c.to.name)} · ${money(c.balance)}</button>`).join('');
+}
+let sampleCreation=null;
+async function getSampleCard(spendable=false){
+ const previous=DB.cards.slice().reverse().find(card=>card.sample&&(!spendable||card.balance>0));
+ if(previous)return previous;
+ if(!sampleCreation){
+  const id=crypto.randomUUID?crypto.randomUUID():rnd(12);
+  const card={id,sample:true,shop:'network',amount:2500,balance:2500,status:'active',created:new Date().toISOString(),
+   to:{name:'Sample recipient',email:'recipient@example.com'},from:{name:'Sample buyer',email:'buyer@example.com'},
+   msg:'',img:null,payment:'sample-'+id,tokens:{giftee:tok('gt'),gifter:tok('gf'),view:tok('mv')},ledger:[]};
+  sampleCreation=append(card,'issue',card.amount,card.shop,'issue:'+card.payment).then(()=>{
+   DB.cards.push(card);saveDB();return card;
+  }).finally(()=>{sampleCreation=null});
+ }
+ return sampleCreation;
+}
+function revealResult(target){
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'nearest'});
+}
 
-/* ---------- check balance ---------- */
-function renderCheck(){demoChips('#chkChips','giftee');$('#chkErr').textContent=''}
-$('#chkChips').onclick=ev=>{const b=ev.target.closest('[data-code]');if(b){$('#chkCode').value=b.dataset.code;$('#chkBtn').click()}};
-$('#chkBtn').onclick=()=>{const f=byCode($('#chkCode').value),o=$('#chkOut');if(!f){$('#chkErr').textContent='No card found for that code.';o.innerHTML='';return}$('#chkErr').textContent='';
- const{c,role}=f;o.innerHTML=`<div class="card"><span class="pill ${role==='giftee'?'':'g'}">${ROLE[role][0]}</span><div class="bal" style="margin-top:10px">${money(c.balance)}</div><p class="note">of ${money(c.amount)} · Hanabaranah Network · ${c.status}</p>${c.img?`<img src="${c.img}" alt="Card design" style="width:100%;border-radius:10px;margin-top:6px">`:''}</div>${ledgerHTML(c)}`;bindVerify()};
+/* ---------- recipient balance ---------- */
+function renderCheck(){demoChips('chk');$('#chkErr').textContent='';$('#chkOut').replaceChildren();$('#chkCode').removeAttribute('aria-invalid')}
+function checkBalance(){
+ const input=$('#chkCode'),found=byCode(input.value),out=$('#chkOut');
+ if(!found){
+  input.setAttribute('aria-invalid','true');
+  $('#chkErr').textContent=input.value.trim()?'Code not found. Check it or tap Use a sample code.':'Enter a card code or tap Use a sample code.';
+  out.replaceChildren();
+  return;
+ }
+ input.removeAttribute('aria-invalid');
+ $('#chkErr').textContent='';
+ const {c,role}=found;
+ out.innerHTML=`<section class="card" aria-labelledby="balanceTitle">
+  <h3 id="balanceTitle" class="flow-result" tabindex="-1">${c.sample?'Sample balance':'Test gift balance'}</h3>
+  <span class="pill ${role==='giftee'?'':'g'}">${ROLE[role][0]}</span>
+  <div class="bal">${money(c.balance)}</div><p class="note">of ${money(c.amount)} in test credit</p>
+  ${c.img?`<img src="${c.img}" alt="Card design" style="width:100%;border-radius:10px;margin-top:6px">`:''}
+  <details class="test-tools"><summary>Test tools</summary>${ledgerHTML(c)}</details>
+ </section>`;
+ bindVerify(out);
+ revealResult($('#balanceTitle'));
+}
+$('#checkForm').onsubmit=ev=>{ev.preventDefault();checkBalance()};
+$('#chkCode').oninput=()=>{$('#chkErr').textContent='';$('#chkCode').removeAttribute('aria-invalid');$('#chkOut').replaceChildren()};
+$('#chkChips').onclick=ev=>{const b=ev.target.closest('[data-code]');if(b){$('#chkCode').value=b.dataset.code;checkBalance()}};
+$('#chkSample').onclick=async()=>{
+ const button=$('#chkSample');button.disabled=true;
+ try{
+  $('#chkCode').value=(await getSampleCard()).tokens.giftee;
+  checkBalance();
+ }catch(_){$('#chkErr').textContent='The sample card couldn’t load. Tap Use a sample code to try again.'}
+ finally{button.disabled=false}
+};
 
 /* ---------- merchant network ---------- */
 DB.members=DB.members||[];
-let idem=null;const newIdem=()=>idem='req_'+rnd(8);
-const me=()=>DB.members.find(m=>m.id===LS.get('hgs.member',null))||null;
-function memBar(){const m=me(),b=$('#memBar');
- b.innerHTML=m?`Signed in as <b>${esc(m.name)}</b> · member since ${new Date(m.joined).toLocaleDateString()} · payouts to ${esc(m.bank)} <button class="btn" id="mLeave" style="min-height:32px;margin-left:6px">Switch merchant (demo)</button>`:'Not a member on this device yet. You\'ll join the first time you accept a card.';
- const l=$('#mLeave');if(l)l.onclick=()=>{LS.set('hgs.member',null);memBar()}}
-function renderMerchant(){memBar();demoChips('#mChips','giftee');newIdem();$('#mErr').textContent='';$('#mOut').innerHTML=''}
-$('#mChips').onclick=ev=>{const b=ev.target.closest('[data-code]');if(!b)return;$('#mCode').value=b.dataset.code;const f=byCode(b.dataset.code);if(f){$('#mOut').innerHTML=ledgerHTML(f.c);bindVerify()}};
+let merchantId=LS.get('hgs.member',null),merchantBusy=false,onboardingBusy=false;
+const me=()=>DB.members.find(m=>m.id===merchantId&&m.verified)||null;
+function setMerchant(member){
+ merchantId=member?.id??null;
+ LS.set('hgs.member',merchantId);
+}
+function renderMerchantStatus(){
+ const member=me(),unavailable=!member||merchantBusy||onboardingBusy;
+ $('#memBar').textContent=member?`Ready to redeem · ${member.name}`:onboardingBusy?'Setup in progress':'Setup required · confirm a sample email, accept the demo terms, and finish the test verification.';
+ $('#mJoin').hidden=!!member;
+ $('#mJoin').disabled=onboardingBusy;
+ $('#mLeave').hidden=!member;
+ $('#mLeave').disabled=unavailable;
+ $('#mRedeem').disabled=unavailable;
+ $('#mDouble').disabled=unavailable;
+ $('#mSample').disabled=merchantBusy;
+ $('#mCode').disabled=merchantBusy;
+ $('#mAmt').disabled=merchantBusy;
+}
+function renderMerchantReceipt(member,card,entry){
+ $('#mOut').innerHTML=`<section class="card" aria-labelledby="receiptTitle">
+  <h3 id="receiptTitle" class="flow-result" tabindex="-1">Redemption receipt</h3>
+  <span class="sandbox-label">Simulated redemption</span>
+  <dl class="test-payment">
+   <div class="line"><dt>Merchant</dt><dd>${esc(member.name)}</dd></div>
+   <div class="line"><dt>Amount redeemed</dt><dd id="receiptAmount">${money(-entry.amount)}</dd></div>
+   <div class="line"><dt>Balance after redemption</dt><dd id="receiptBalance">${money(entry.bal)}</dd></div>
+   <div class="line"><dt>Receipt reference</dt><dd class="receipt-ref">${esc(entry.hash.slice(0,12))}</dd></div>
+  </dl>
+ </section>`;
+ const testLog=$('#mTestLog');
+ testLog.innerHTML=ledgerHTML(card);
+ bindVerify(testLog);
+}
+function renderMerchant(){
+ renderMerchantStatus();
+ demoChips('m');
+ $('#mErr').textContent='';$('#mStatus').textContent='';
+ $('#mOut').replaceChildren();$('#mTestLog').replaceChildren();
+ $('#mTestTools').open=false;
+ const member=me();
+ if(!member)return;
+ let latest=null;
+ for(const card of DB.cards)for(const entry of card.ledger){
+  if(entry.kind==='redeem'&&entry.shop===member.id&&(!latest||entry.at>latest.entry.at))latest={card,entry};
+ }
+ if(latest)renderMerchantReceipt(member,latest.card,latest.entry);
+}
+$('#mChips').onclick=ev=>{const b=ev.target.closest('[data-code]');if(b&&!merchantBusy){$('#mCode').value=b.dataset.code;$('#mErr').textContent=''}};
+$('#mLeave').onclick=()=>{if(!merchantBusy){setMerchant(null);renderMerchant();$('#mJoin').focus()}};
+$('#mJoin').onclick=async()=>{
+ if(onboardingBusy)return;
+ onboardingBusy=true;renderMerchantStatus();
+ try{setMerchant(await joinFlow())}
+ catch(e){$('#mErr').textContent=e.message}
+ finally{
+  onboardingBusy=false;renderMerchantStatus();
+  if(me()){$('#mErr').textContent='';$('#mSample').focus()}
+  else $('#mJoin').focus();
+ }
+};
+$('#mSample').onclick=async()=>{
+ const button=$('#mSample');button.disabled=true;
+ try{
+  const card=await getSampleCard(true);
+  $('#mCode').value=card.tokens.giftee;
+  $('#mAmt').value=(Math.min(500,card.balance)/100).toFixed(2);
+  $('#mErr').textContent='';$('#mStatus').textContent='Sample code and amount loaded.';
+ }catch(_){$('#mErr').textContent='The sample card couldn’t load. Tap Load sample redemption to try again.'}
+ finally{button.disabled=merchantBusy}
+};
 
 /* join flow: email -> code -> terms -> identity & payout; once per merchant */
 let J=null;
-function joinFlow(){return new Promise((res,rej)=>{J={step:0,res,rej,d:{}};renderJoin();$('#joinModal').classList.add('open')})}
-function closeJoin(ok,val){$('#joinModal').classList.remove('open');const j=J;J=null;if(!j)return;ok?j.res(val):j.rej(new Error('Joining was cancelled.'))}
+const joinDialog=$('#joinModal');
+function joinFlow(){
+ return new Promise((res,rej)=>{
+  J={step:0,res,rej,d:{}};
+  renderJoin();joinDialog.showModal();$('#jName').focus();
+ });
+}
+function closeJoin(ok,val){
+ joinDialog.close();
+ const joining=J;J=null;
+ if(!joining)return;
+ if(ok)joining.res(val);
+ else joining.rej(new Error('Merchant setup canceled. Choose Set up demo merchant to continue.'));
+}
 $('#jClose').onclick=()=>closeJoin(false);
-function renderJoin(){const st=J.step,d=J.d;$('#jSteps').innerHTML=[0,1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('');$('#jErr').textContent='';const B=$('#jBody');
- if(st===0)B.innerHTML=`<p class="note" style="margin-top:0">You're about to accept your first Hanabaranah card. Joining takes about a minute and happens only once.</p>
+joinDialog.addEventListener('cancel',ev=>{ev.preventDefault();closeJoin(false)});
+function renderJoin(){const st=J.step,d=J.d;$('#jStage').textContent=`Step ${st+1} of 4 · ${['Business details','Confirm sample email','Demo terms','Test verification'][st]}`;$('#jSteps').innerHTML=[0,1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('');$('#jErr').textContent='';const B=$('#jBody');
+ if(st===0)B.innerHTML=`<p class="note" style="margin-top:0">Use sample business details to set up a merchant on this device.</p>
   <label class="lab" for="jName">Business name</label><input class="f" id="jName" value="${esc(d.name||'')}" placeholder="Maple Street Bakery">
   <label class="lab" for="jEmail">Business email</label><input class="f" id="jEmail" type="email" value="${esc(d.email||'')}" placeholder="owner@maplestreet.com">
-  <button class="big" id="jNext">Email me a confirmation code</button>`;
- if(st===1)B.innerHTML=`<p class="note" style="margin-top:0">We sent a 6-digit code to <b>${esc(d.email)}</b>.</p><p class="demo">Demo: no email is sent. Your code is <b>${d.otp}</b>.</p>
+  <button class="big" id="jNext">Show sample confirmation code</button>`;
+ if(st===1)B.innerHTML=`<p class="note" style="margin-top:0">Sample email: <b>${esc(d.email)}</b>.</p><p class="demo">Your demo code is <b id="jSampleOtp">${d.otp}</b>.</p>
   <label class="lab" for="jOtp">Confirmation code</label><input class="f otp" id="jOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
   <button class="big" id="jNext">Confirm email</button><button class="big ghost" id="jBack">Change email</button>`;
  if(st===2)B.innerHTML=`<div class="terms"><b>Hanabaranah Network merchant terms (sample, v1)</b><ul>
@@ -916,28 +1080,27 @@ function renderJoin(){const st=J.step,d=J.d;$('#jSteps').innerHTML=[0,1,2,3].map
   <li>You may not cash out a card you bought, received, or that is linked to your own email or payout account.</li>
   <li>You keep the cardholder's code private and report suspected fraud right away.</li>
   <li>The network may hold payouts for review, and may suspend members for misuse.</li></ul></div>
-  <label class="agree"><input type="checkbox" id="jTos"> <span>I agree to the merchant terms and to receiving service emails at ${esc(d.email)}.</span></label>
+  <label class="agree"><input type="checkbox" id="jTos"> <span>I accept the sample merchant terms for this demo.</span></label>
   <button class="big" id="jNext">Accept terms</button>`;
- if(st===3)B.innerHTML=`<p class="note" style="margin-top:0">Last step: verify who's getting paid. In the live app this is the payments partner's secure hosted form; your bank details never touch this app.</p>
-  <label class="lab" for="jLegal">Legal name</label><input class="f" id="jLegal" value="${esc(d.legal||'')}" placeholder="Name on your ID">
+ if(st===3)B.innerHTML=`<p class="note" style="margin-top:0">Use a sample name and the prefilled digits for the demo verification.</p>
+  <label class="lab" for="jLegal">Legal name</label><input class="f" id="jLegal" value="${esc(d.legal||'')}" placeholder="Sample name">
   <label class="lab">Payout to</label><div class="seg" id="jPay"><button data-v="bank" class="on">Bank account</button><button data-v="debit">Debit card</button></div>
   <label class="lab" for="jLast4">Last 4 digits</label><input class="f" id="jLast4" inputmode="numeric" maxlength="4" value="6789">
   <p class="demo" style="margin-top:10px">Demo: identity and account checks are simulated.</p>
   <button class="big" id="jNext">Verify &amp; finish joining</button>`;
  const pay=$('#jPay');if(pay)pay.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;J.d.pay=b.dataset.v;pay.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
  const back=$('#jBack');if(back)back.onclick=()=>{J.step=0;renderJoin()};
- $('#jNext').onclick=joinNext;setTimeout(()=>{const i=B.querySelector('input');if(i)i.focus()},50)}
-async function joinNext(){const d=J.d,er=$('#jErr');
+ $('#jNext').onclick=joinNext;if(joinDialog.open)B.querySelector('input')?.focus()}
+function joinNext(){const d=J.d,er=$('#jErr');
  if(J.step===0){d.name=$('#jName').value.trim();d.email=$('#jEmail').value.trim().toLowerCase();if(!d.name)return er.textContent='Add your business name.';if(!okEmail(d.email))return er.textContent='Add a valid email.';
-  if(DB.members.some(m=>m.email===d.email)){const m=DB.members.find(x=>x.email===d.email);d.existing=m.id}
+  d.existing=DB.members.find(m=>m.email===d.email)?.id;
   d.otp=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);J.step=1;return renderJoin()}
  if(J.step===1){if($('#jOtp').value.trim()!==d.otp)return er.textContent='That code doesn\'t match.';
-  if(d.existing){LS.set('hgs.member',d.existing);toast('Welcome back');return closeJoin(true,DB.members.find(m=>m.id===d.existing))}J.step=2;return renderJoin()}
+  if(d.existing){toast('Welcome back');return closeJoin(true,DB.members.find(m=>m.id===d.existing))}J.step=2;return renderJoin()}
  if(J.step===2){if(!$('#jTos').checked)return er.textContent='Please accept the terms to continue.';d.tos={version:'sample-v1',at:new Date().toISOString()};J.step=3;return renderJoin()}
  if(J.step===3){d.legal=$('#jLegal').value.trim();const l4=$('#jLast4').value.replace(/\D/g,'');if(!d.legal)return er.textContent='Add the legal name.';if(l4.length!==4)return er.textContent='Enter the last 4 digits.';
-  const b=$('#jNext');b.disabled=true;b.textContent='Verifying…';await new Promise(r=>setTimeout(r,1000));
   const m={id:'mem_'+rnd(6),name:d.name,email:d.email,legal:d.legal,key:tok('mk'),bank:(d.pay==='debit'?'debit card ••••':'bank ••••')+l4,joined:new Date().toISOString(),tos:d.tos,verified:true};
-  DB.members.push(m);saveDB();LS.set('hgs.member',m.id);toast('You\'re in the network');closeJoin(true,m)}}
+  DB.members.push(m);saveDB();toast('Demo merchant ready');closeJoin(true,m)}}
 
 async function redeem(code,cents,m,reqId){
  const dup=DB.cards.flatMap(c=>c.ledger.map(r=>({c,r}))).find(x=>x.r.idem===reqId);if(dup)return{status:'duplicate',card:dup.c,entry:dup.r};
@@ -947,21 +1110,43 @@ async function redeem(code,cents,m,reqId){
  const c=f.c;if(c.status!=='active')throw new Error('This card is not active.');
  if([c.to.email,c.from.email].map(x=>String(x).toLowerCase()).includes(m.email))throw new Error('Members can\'t cash out a card they bought or received.');
  if(!(cents>0))throw new Error('Enter an amount.');if(cents>c.balance)throw new Error(`Not enough balance: ${money(c.balance)} left.`);
- c.balance-=cents;const entry=await append(c,'redeem',-cents,m.id,reqId);saveDB();return{status:'ok',card:c,entry}}
-async function doRedeem(times){const er=$('#mErr');er.textContent='';er.className='err';const code=$('#mCode').value,cents=Math.round(parseFloat($('#mAmt').value)*100),req=idem;
- const f=byCode(code);if(!f){er.textContent='No card found for that code.';return}if(!(cents>0)){er.textContent='Enter an amount.';return}
- let m=me();if(!m){try{m=await joinFlow()}catch(e){er.textContent=e.message;return}memBar()}
- const out=[];try{for(let i=0;i<times;i++)out.push(await redeem(code,cents,m,req))}catch(e){er.textContent=e.message;return}
- const r=out[0],c=r.card;er.className='status ok';er.textContent=times>1?`First tap cashed out ${money(cents)}; the second was recognised as the same request (${out[1].status}) and moved nothing.`:`Cashed out ${money(cents)}. ${money(c.balance)} left on the card.`;
- $('#mOut').innerHTML=`<div class="card"><span class="pill g">Approved</span><div class="bal" style="margin-top:10px">${money(cents)}</div><p class="note">payout to ${esc(m.name)} · ${esc(m.bank)} (simulated) · ${money(c.balance)} left for ${esc(c.to.name)}<br>entry <code style="display:inline">${r.entry.hash.slice(0,16)}…</code></p></div>${ledgerHTML(c)}`;bindVerify();newIdem();demoChips('#mChips','giftee')}
-$('#mRedeem').onclick=()=>doRedeem(1);$('#mDouble').onclick=()=>doRedeem(2);
+ const updated={...c,balance:c.balance-cents,ledger:[...c.ledger]};
+ const entry=await append(updated,'redeem',-cents,m.id,reqId);
+ c.balance=updated.balance;c.ledger=updated.ledger;
+ saveDB();return{status:'ok',card:c,entry};
+}
+async function doRedeem(doubleTap=false){
+ if(merchantBusy||!$('#vMerchant').classList.contains('on'))return;
+ const member=me();
+ if(!member)return;
+ const code=$('#mCode').value,cents=Math.round($('#mAmt').valueAsNumber*100);
+ $('#mErr').textContent='';$('#mStatus').textContent='';
+ if(!byCode(code)){$('#mErr').textContent='Code not found. Check the recipient code or load a sample redemption.';$('#mCode').focus();return}
+ if(!Number.isSafeInteger(cents)||cents<1||!$('#mAmt').validity.valid){$('#mErr').textContent='Enter a test amount in dollars and cents.';$('#mAmt').focus();return}
+ merchantBusy=true;
+ renderMerchantStatus();
+ $('#mStatus').textContent='Creating the test receipt…';
+ try{
+  const request='req_'+rnd(8);
+  const {card,entry}=await redeem(code,cents,member,request);
+  if(doubleTap){
+   const replay=await redeem(code,cents,member,request);
+   $('#mStatus').textContent=replay.status==='duplicate'?'One redemption recorded. The second tap was a duplicate.':'Double-tap test returned an unexpected result.';
+  }else $('#mStatus').textContent='Test redemption complete.';
+  renderMerchantReceipt(member,card,entry);
+  demoChips('m');
+  if($('#vMerchant').classList.contains('on'))revealResult($('#receiptTitle'));
+ }catch(e){$('#mStatus').textContent='';$('#mErr').textContent=e.message}
+ finally{merchantBusy=false;renderMerchantStatus()}
+}
+$('#merchantForm').onsubmit=ev=>{ev.preventDefault();void doRedeem()};
+$('#mDouble').onclick=()=>doRedeem(true);
 
 /* ---------- embedding API ---------- */
 window.HolidayGiftStudio={getDesign:()=>JSON.parse(JSON.stringify(doc)),loadDesign(d){if(!d||!Array.isArray(d.els))return false;doc=JSON.parse(JSON.stringify(d));sel=null;commit();sizeSel();fit();renderPanel();return true},exportBlob:(f='png',s=2)=>toBlob(renderCanvas(s),f),open:v=>v==='holiday'||v==='gift'?(setMode(v),show('studio')):show(v)};
 window.addEventListener('message',ev=>{const m=ev.data||{};if(m.type==='studio:load')window.HolidayGiftStudio.loadDesign(m.design);if(m.type==='studio:open')window.HolidayGiftStudio.open(m.view)});
 
 /* ---------- resilience ---------- */
-document.addEventListener('keydown',ev=>{if(ev.key!=='Escape')return;if($('#joinModal').classList.contains('open'))closeJoin(false)});
 window.addEventListener('error',()=>toast('Something went wrong. Please try again.'));
 window.addEventListener('unhandledrejection',()=>toast('Something went wrong. Please try again.'));
 /* ---------- boot ---------- */
