@@ -28,3 +28,15 @@
 .gift-status { font-size: 13px; color: var(--gold); }
 .revoke-confirmation { margin-top: 10px; }
 .revoke-confirmation p { margin-bottom: 6px; }
+
+.feedback-settings {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  border-top: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  padding-top: 2px;
+}
+.feedback-settings legend { padding-right: 8px; margin: 0; }
+.feedback-settings label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
+.feedback-settings input { width: 17px; height: 17px; margin: 0; }

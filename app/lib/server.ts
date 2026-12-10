@@ -37,7 +37,7 @@ export function applicationOrigin() {
 }
 
 export function paymentMode() {
-  const mode = process.env.STRIPE_MODE ?? "sandbox";
+  const mode = process.env.STRIPE_MODE || "sandbox";
   if (mode === "sandbox") return false;
   const deployment = process.env.VERCEL_ENV;
   if (mode === "live" && process.env.NODE_ENV === "production"

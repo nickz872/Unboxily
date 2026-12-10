@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { playFeedback } from "./lib/haptics";
 import type { Gift } from "./lib/gifts";
 
 export default function GiftStage({ gift, sampleReward = false }: { gift: Gift; sampleReward?: boolean }) {
@@ -26,7 +27,10 @@ export default function GiftStage({ gift, sampleReward = false }: { gift: Gift; 
           <div className="bow"><i /><i /></div><div className="lid" /><div className="boxbody" />
         </div>
       )}
-      <button className="unwrap" onClick={() => setOpened(!opened)}>
+      <button className="unwrap" onClick={() => {
+        playFeedback(opened ? "tap" : "success");
+        setOpened(!opened);
+      }}>
         {opened ? "Wrap it again" : "Unwrap your gift ✦"}
       </button>
     </div>

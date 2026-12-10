@@ -1,0 +1,8 @@
+project_id = "hanabaranah"
+
+[db]
+major_version = 17
+
+# The Edge Function verifies role-scoped card tokens and merchant/admin keys.
+[functions.giftcards]
+verify_jwt = false

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Account from "./account";
+import { FeedbackSettings } from "./feedback-settings";
+import { playFeedback } from "./lib/haptics";
 import GiftStage from "./gift-stage";
 import { giftColors, type Gift } from "./lib/gifts";
 
@@ -43,6 +45,7 @@ export default function Studio({ livePayments, checkoutAvailable }: { livePaymen
   }
 
   function reset() {
+    playFeedback("tap");
     setNewGift(initial);
     setReward(false);
     setPreviewVersion((version) => version + 1);
@@ -74,6 +77,7 @@ export default function Studio({ livePayments, checkoutAvailable }: { livePaymen
           {themes.map((theme) => {
             const selected = design.backdrop_color.toLowerCase() === theme.backdrop;
             return <button type="button" key={theme.name} className={selected ? "theme selected" : "theme"} aria-pressed={selected} onClick={() => {
+              playFeedback("select");
               update({ box_color: theme.box, ribbon_color: theme.ribbon, backdrop_color: theme.backdrop });
               setPreviewVersion((version) => version + 1);
             }}><span className="swatch" style={{ background: theme.box, borderColor: theme.ribbon }} />{theme.name}</button>;
@@ -92,6 +96,7 @@ export default function Studio({ livePayments, checkoutAvailable }: { livePaymen
       <section className="panel preview" aria-label="Gift preview" style={giftColors(design)}>
         <p className="eyebrow">Live preview</p>
         <GiftStage key={previewVersion} gift={design} sampleReward={!draft && reward} />
+        <FeedbackSettings />
       </section>
     </div>
     <Account gift={design} draftId={draft?.id} onEdit={editDraft} onCloseDraft={closeDraft}

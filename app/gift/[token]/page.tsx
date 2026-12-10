@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { FeedbackSettings } from "../../feedback-settings";
 import GiftStage from "../../gift-stage";
 import { giftColors, type Gift } from "../../lib/gifts";
 import { giftTokenHash, giftTokenPattern } from "../../lib/gift-links";
@@ -35,6 +36,7 @@ export default async function RecipientGift({ params }: { params: Promise<{ toke
       <a className="brand" href="/">unboxily<span>✦</span></a>
       <section className="panel recipient-gift" aria-label="Your gift" style={giftColors(gift)}>
         <GiftStage gift={gift} />
+        <FeedbackSettings />
       </section>
     </main>
   );
