@@ -1,36 +1,139 @@
+import { giftIdPattern } from "../../lib/gifts";
 import { NextRequest, NextResponse } from "next/server";
-export const runtime="nodejs";
-const prices={basic:"price_1Ukd2YHg42aqlHVLiuYG0Y9l",premium:"price_1Ukd2aHg42aqlHVLk4JiGz2x",deluxe:"price_1Ukd2cHg42aqlHVLWPmq2eyb"};
-export async function POST(req:NextRequest){
- const key=process.env.STRIPE_SECRET_KEY;
- const db=process.env.NEXT_PUBLIC_SUPABASE_URL;
- const pub=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
- const secret=process.env.SUPABASE_SECRET_KEY;
- if(!key?.startsWith("sk_test_")||!db||!pub||!secret)return NextResponse.json({error:"Sandbox checkout is not configured."},{status:503});
- // Only the Basic tier is implemented in the current studio.
- const auth=req.headers.get("authorization");
- if(!auth?.startsWith("Bearer "))return NextResponse.json({error:"Sign in first."},{status:401});
- try{
- const body=await req.json();const id=body.giftId;
- if(typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Invalid gift."},{status:400});
- const user=await fetch(db+"/auth/v1/user",{headers:{apikey:pub,Authorization:auth},cache:"no-store"});
- if(!user.ok)return NextResponse.json({error:"Sign in again."},{status:401});
- const owner=await user.json();
- const headers={apikey:secret,Authorization:"Bearer "+secret,"Content-Type":"application/json",Prefer:"return=representation"};
- const g=await fetch(db+"/rest/v1/gifts?id=eq."+id+"&owner_id=eq."+owner.id+"&select=id",{headers,cache:"no-store"});
- if(!g.ok||!(await g.json()).length)return NextResponse.json({error:"Gift not found."},{status:404});
- const create=await fetch(db+"/rest/v1/orders?on_conflict=gift_id",{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({gift_id:id,tier:"basic",amount:499})});
- if(!create.ok)throw Error("Order creation failed");
- const read=await fetch(db+"/rest/v1/orders?gift_id=eq."+id,{headers,cache:"no-store"});
- if(!read.ok)throw Error("Order lookup failed");const [order]=await read.json();
- if(!order||order.status!=="pending"||order.tier!=="basic")return NextResponse.json({error:"Order is not payable."},{status:409});
- const base=process.env.APP_BASE_URL;
- if(!base||!base.startsWith("https://"))throw Error("Missing application URL");
- const params=new URLSearchParams({mode:"payment","line_items[0][price]":prices.basic,"line_items[0][quantity]":"1",success_url:base+"/?checkout=returned",cancel_url:base+"/?checkout=cancelled",client_reference_id:order.id,"metadata[order_id]":order.id,"automatic_tax[enabled]":"true","billing_address_collection":"required"});
- const stripe=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/x-www-form-urlencoded","Idempotency-Key":"unboxily-checkout-"+order.id},body:params});
- if(!stripe.ok)throw Error("Stripe checkout unavailable");const session=await stripe.json();
- const save=await fetch(db+"/rest/v1/orders?id=eq."+order.id,{method:"PATCH",headers,body:JSON.stringify({stripe_session_id:session.id})});
- if(!save.ok)throw Error("Session persistence failed");
- return NextResponse.json({url:session.url});
- }catch{return NextResponse.json({error:"Checkout unavailable. Please retry later."},{status:503});}
+import {
+  authenticatedUser, checkoutConfig, stripeVersion,
+} from "../../lib/server";
+
+export const runtime = "nodejs";
+
+type Order = { id: string; status: string; tier: string; stripe_session_id: string | null };
+type CheckoutSession = {
+  id: string; status: string; url: string | null; livemode: boolean; amount_subtotal: number | null; currency: string | null;
+};
+
+function checkoutUrl(session: CheckoutSession) {
+  if (session.amount_subtotal !== 499 || session.currency !== "usd" || !session.url) {
+    throw new Error("Unexpected Stripe Checkout price or URL");
+  }
+  const url = new URL(session.url);
+  if (url.origin !== "https://checkout.stripe.com") throw new Error("Unexpected Stripe Checkout origin");
+  return url.href;
+}
+
+export async function POST(req: NextRequest) {
+  const config = checkoutConfig();
+  if (!config) return NextResponse.json({ error: "Checkout is unavailable." }, { status: 503 });
+  const { stripe, db, base, price } = config;
+
+  const body = await req.json().catch(() => null);
+  const giftId = typeof body?.giftId === "string" ? body.giftId.toLowerCase() : "";
+  if (!giftIdPattern.test(giftId)) {
+    return NextResponse.json({ error: "Invalid gift." }, { status: 400 });
+  }
+
+  try {
+    const ownerId = await authenticatedUser(req.headers.get("authorization"));
+    if (!ownerId) return NextResponse.json({ error: "Sign in again." }, { status: 401 });
+
+    const gifts = await fetch(`${db.url}/rest/v1/gifts?id=eq.${giftId}&owner_id=eq.${ownerId}&select=id`, {
+      headers: db.headers,
+      cache: "no-store",
+    });
+    if (!gifts.ok) throw new Error("Gift lookup failed");
+    if (!(await gifts.json()).length) {
+      return NextResponse.json({ error: "Gift not found." }, { status: 404 });
+    }
+
+    const orders = `${db.url}/rest/v1/orders`;
+    const create = await fetch(`${orders}?on_conflict=gift_id`, {
+      method: "POST",
+      headers: { ...db.headers, Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify({ gift_id: giftId, tier: "basic", amount: 499, livemode: stripe.live }),
+    });
+    if (!create.ok) throw new Error("Order creation failed");
+    const read = await fetch(`${orders}?gift_id=eq.${giftId}&livemode=eq.${stripe.live}&select=id,status,tier,stripe_session_id`, {
+      headers: db.headers,
+      cache: "no-store",
+    });
+    if (!read.ok) throw new Error("Order lookup failed");
+    const [order]: Order[] = await read.json();
+    if (!order || !["pending", "failed"].includes(order.status) || order.tier !== "basic") {
+      return NextResponse.json({ error: "This gift already has an order that cannot be paid again." }, { status: 409 });
+    }
+
+    const stripeUrl = "https://api.stripe.com/v1/checkout/sessions";
+    const stripeHeaders = { Authorization: `Bearer ${stripe.key}`, "Stripe-Version": stripeVersion };
+    if (order.stripe_session_id) {
+      const previous = await fetch(`${stripeUrl}/${encodeURIComponent(order.stripe_session_id)}`, {
+        headers: stripeHeaders,
+        cache: "no-store",
+      });
+      if (!previous.ok) throw new Error("Previous checkout lookup failed");
+      const session: CheckoutSession = await previous.json();
+      if (session.id !== order.stripe_session_id || session.livemode !== stripe.live || !session.id.startsWith(stripe.sessionPrefix)) {
+        throw new Error("Stripe session mode mismatch");
+      }
+      if (session.status === "open" && session.url && order.status === "pending") {
+        return NextResponse.json({ url: checkoutUrl(session) }, { headers: { "Cache-Control": "no-store" } });
+      }
+      if (session.status !== "expired" && order.status !== "failed") {
+        return NextResponse.json({ error: "Stripe is still confirming this payment. Refresh your gifts for its status." }, { status: 409 });
+      }
+    }
+
+    const success = new URL("/", base);
+    success.searchParams.set("checkout", "returned");
+    success.searchParams.set("gift", giftId);
+    const cancel = new URL(success);
+    cancel.searchParams.set("checkout", "cancelled");
+    const params = new URLSearchParams({
+      mode: "payment",
+      "line_items[0][price]": price,
+      "line_items[0][quantity]": "1",
+      "adaptive_pricing[enabled]": "false",
+      "automatic_tax[enabled]": !stripe.live && process.env.STRIPE_SANDBOX_AUTOMATIC_TAX === "false" ? "false" : "true",
+      billing_address_collection: "required",
+      success_url: success.href,
+      cancel_url: cancel.href,
+      client_reference_id: order.id,
+      "metadata[order_id]": order.id,
+      "metadata[unboxily_checkout]": "true",
+      integration_identifier: "unboxily-studio-vkqjdpmt",
+    });
+    const stripeResponse = await fetch(stripeUrl, {
+      method: "POST",
+      headers: {
+        ...stripeHeaders,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": `unboxily-checkout-v2-${order.id}-${order.stripe_session_id ?? "first"}`,
+      },
+      body: params,
+    });
+    if (!stripeResponse.ok) throw new Error("Stripe checkout unavailable");
+    const session: CheckoutSession = await stripeResponse.json();
+    if (session.livemode !== stripe.live || session.status !== "open" || !session.id.startsWith(stripe.sessionPrefix)) {
+      throw new Error("Unexpected Stripe checkout session");
+    }
+
+    const redirectUrl = checkoutUrl(session);
+    const filters = new URLSearchParams({
+      livemode: `eq.${stripe.live}`,
+      id: `eq.${order.id}`,
+      status: `eq.${order.status}`,
+      stripe_session_id: order.stripe_session_id ? `eq.${order.stripe_session_id}` : "is.null",
+    });
+    const save = await fetch(`${orders}?${filters}`, {
+      method: "PATCH",
+      headers: { ...db.headers, Prefer: "return=representation" },
+      body: JSON.stringify({ stripe_session_id: session.id, status: "pending" }),
+    });
+    if (!save.ok) throw new Error("Session persistence failed");
+    if (!(await save.json()).length) {
+      return NextResponse.json({ error: "The order changed. Refresh your gifts and try again." }, { status: 409 });
+    }
+
+    return NextResponse.json({ url: redirectUrl }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Checkout unavailable. Please retry later." }, { status: 503 });
+  }
 }

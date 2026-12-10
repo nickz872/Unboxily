@@ -1,0 +1,91 @@
+.shell {
+  color: #152c26;
+  background: #fff9eb;
+  min-height: 100dvh;
+  max-width: none;
+  color-scheme: light;
+  padding: 2.5rem max(1rem, calc((100% - 34rem) / 2)) 3rem;
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+
+.shell h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(2.1rem, 9vw, 3.3rem);
+  line-height: 1.08;
+  margin: .35rem 0 .6rem;
+}
+
+.shell h2, .shell p { margin: 0; }
+.shell h2 { font-size: 1.125rem; }
+
+.brand {
+  color: #40584c;
+  font-weight: 700;
+}
+
+.balance, .panel {
+  border-radius: 1rem;
+  padding: 1.2rem;
+  margin-top: 1rem;
+}
+
+.balance {
+  background: #153d32;
+  color: #fff9eb;
+  margin-top: 1.5rem;
+  display: grid;
+  gap: .5rem;
+}
+
+.balance > strong { font-size: clamp(2.5rem, 11vw, 3.6rem); line-height: 1.15; }
+.balance progress { width: 100%; accent-color: #ffcc75; }
+.balance span { font-size: .9rem; }
+
+.panel {
+  background: #fffdf8;
+  border: 1px solid #d9d3c2;
+  display: grid;
+  gap: .55rem;
+}
+
+.panel label { font-weight: 650; margin-top: .35rem; }
+.panel input, .panel select, .panel button {
+  min-height: 2.85rem;
+  width: 100%;
+  border: 1px solid #758a7d;
+  border-radius: .5rem;
+  padding: .55rem .75rem;
+  font: inherit;
+  color: #152c26;
+  background: #fffdf8;
+}
+.panel button {
+  background: #ffcc75;
+  border-color: #a96921;
+  font-weight: 750;
+  margin-top: .45rem;
+  cursor: pointer;
+}
+.panel button:disabled { opacity: .6; cursor: default; }
+.panel :focus-visible { outline: 3px solid #176a54; outline-offset: 2px; }
+
+.receipts { list-style: none; padding: 0; margin: 0; }
+.receipts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  border-top: 1px solid #dedaca;
+  padding: .7rem 0;
+}
+.receipts li:last-child { padding-bottom: 0; }
+.receipts span { display: block; font-size: .875rem; color: #40584c; }
+.receipts li > strong { white-space: nowrap; }
+
+.shell .error, .shell .notice {
+  padding: .7rem .9rem;
+  margin-top: .75rem;
+  border-radius: .5rem;
+}
+.error { background: #ffe2db; color: #6d2419; }
+.notice { background: #e0f1e6; color: #153d32; }
