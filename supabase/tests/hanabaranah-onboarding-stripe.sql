@@ -21,6 +21,13 @@ declare
   started jsonb; member_uuid uuid; merchant_uuid uuid; giftee_member uuid; giftee_merchant uuid;
   result jsonb; order_uuid uuid; card_uuid uuid; i integer;
 begin
+  if has_schema_privilege('anon', 'hanabaranah_private', 'USAGE')
+    or has_schema_privilege('authenticated', 'hanabaranah_private', 'USAGE')
+    or has_table_privilege('anon', 'hanabaranah_private.redemption_email_conflicts', 'SELECT')
+    or has_table_privilege('authenticated', 'hanabaranah_private.redemption_email_conflicts', 'SELECT') then
+    raise exception 'The redemption identity check is exposed to a browser role';
+  end if;
+
   -- ---------- onboarding ----------
   started := public.start_member_onboarding(owner_user, 'QA Bakery', repeat('9', 64), code_hash);
   member_uuid := (started->>'member_id')::uuid;
