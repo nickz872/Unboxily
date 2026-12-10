@@ -237,8 +237,11 @@ td code{padding:2px 4px;display:inline}
 .scroll{overflow-x:auto}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{min-height:36px;border-radius:18px;border:1px solid var(--line);background:var(--chip);padding:0 12px;font-size:13px}
-.payf{display:grid;gap:10px}
-.cardnum{position:relative}.cardnum span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--mute)}
+.checkout-total{font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:6px}
+.sandbox-label{font-size:12px;font-weight:700;background:var(--acs);color:var(--ac);padding:4px 8px;border-radius:20px}
+.test-payment{margin:12px 0 16px;padding:0 12px;border:1px solid var(--line);border-radius:12px}
+.test-payment dt{color:var(--mute)}.test-payment dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.receipt-ref{overflow-wrap:anywhere}
 </style>
 
 <section class="view" id="vDetails">
@@ -249,44 +252,55 @@ td code{padding:2px 4px;display:inline}
    <div class="shop on" style="cursor:default"><i style="background:var(--pine)">H</i><span><b>Hanabaranah Network of Merchants</b><small>Any member merchant can accept it. New merchants join the first time they accept a card.</small></span></div>
    <span class="lab">Amount</span>
    <div class="amts" id="amts"></div>
-   <div class="g2" style="margin-top:8px"><div><span class="lab">Custom amount (USD)</span><input class="f" id="custom" type="number" min="10" max="1000" step="1" inputmode="numeric" placeholder="10 – 1,000"></div></div>
+   <div class="g2" style="margin-top:8px"><div><span class="lab">Custom amount (USD)</span><input class="f" id="custom" type="number" min="10" max="1000" step="0.01" inputmode="decimal" placeholder="10 – 1,000"></div></div>
    <h3 style="margin-top:22px">Who's it for?</h3>
+   <p class="note">Use sample contact details. Email delivery is simulated.</p>
    <div class="g2"><div><label class="lab" for="toName">Recipient name</label><input class="f" id="toName" autocomplete="off" placeholder="Jordan"></div><div><label class="lab" for="toEmail">Recipient email</label><input class="f" id="toEmail" type="email" autocomplete="off" placeholder="jordan@example.com"></div>
    <div><label class="lab" for="fromName">Your name</label><input class="f" id="fromName" autocomplete="name" placeholder="Alex"></div><div><label class="lab" for="fromEmail">Your email (for the receipt)</label><input class="f" id="fromEmail" type="email" autocomplete="email" placeholder="alex@example.com"></div></div>
    <label class="lab" for="msg">Message</label><textarea class="f" id="msg" maxlength="240" placeholder="Happy holidays! Treat yourself."></textarea>
    <div class="err" id="detErr"></div>
   </div>
   <div class="card sum"><h3>Summary</h3><img id="sumImg" alt="Your gift card design"><div id="sumLines"></div>
-   <button class="big" id="toPay">Continue to payment</button>
+   <button class="big" id="toPay">Continue to test checkout</button>
    <p class="note">No expiration date and no fees after purchase.</p></div>
  </div>
 </section>
 
 <section class="view" id="vPay">
- <div class="vbar"><button class="ib" data-go="details" aria-label="Back to details"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><h2>Checkout</h2><div class="steps"><span>Design</span><span>Details</span><span class="on">Pay</span><span>Done</span></div></div>
+ <div class="vbar">
+  <button class="ib" id="payBack" data-go="details" aria-label="Back to details"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+  <h2 id="payTitle" tabindex="-1">Test checkout</h2><span class="sandbox-label">Sandbox</span><strong class="checkout-total" id="payTotal"></strong>
+ </div>
  <div class="vb two">
-  <div class="card"><h3>Payment</h3>
-   <p class="demo">Prototype checkout: nothing is charged. In the live app this step is Stripe's hosted checkout, and a licensed payments partner holds the funds until a merchant cashes the card out.</p>
-   <div class="payf" style="margin-top:12px">
-    <div><label class="lab" for="pEmail">Email</label><input class="f" id="pEmail" type="email"></div>
-    <div><label class="lab" for="pCard">Card number</label><div class="cardnum"><input class="f" id="pCard" inputmode="numeric" value="4242 4242 4242 4242"><span>Test card</span></div></div>
-    <div class="g2"><div><label class="lab" for="pExp">Expiry</label><input class="f" id="pExp" value="12 / 30"></div><div><label class="lab" for="pCvc">CVC</label><input class="f" id="pCvc" value="123" inputmode="numeric"></div></div>
-    <div><label class="lab" for="pZip">ZIP</label><input class="f" id="pZip" value="33101" inputmode="numeric"></div>
-   </div>
-   <button class="big" id="payBtn">Pay</button><div class="err" id="payErr"></div>
+  <div class="card"><h3>Sample payment details</h3>
+   <p class="demo">This simulates a payment using the sample card below. Amount charged today: $0.</p>
+   <dl class="test-payment">
+    <div class="line"><dt>Test card</dt><dd>4242 4242 4242 4242</dd></div>
+    <div class="line"><dt>Expiry</dt><dd>12 / 30</dd></div>
+    <div class="line"><dt>CVC</dt><dd>123</dd></div>
+    <div class="line"><dt>ZIP</dt><dd>33101</dd></div>
+   </dl>
+   <button class="big" id="payBtn">Simulate payment</button>
+   <div class="status" id="payStatus" role="status"></div><div class="err" id="payErr" role="alert"></div>
   </div>
-  <div class="card sum"><h3>Order</h3><img id="paySumImg" alt="Your gift card design"><div id="payLines"></div></div>
+  <div class="card sum"><h3>Test gift summary</h3><img id="paySumImg" alt="Your gift card design"><div id="payLines"></div></div>
  </div>
 </section>
 
 <section class="view" id="vDone">
- <div class="vbar"><button class="ib" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg></button><h2>Gift sent</h2><div class="steps"><span>Design</span><span>Details</span><span>Pay</span><span class="on">Done</span></div></div>
+ <div class="vbar"><button class="ib" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg></button><h2 id="doneTitle" tabindex="-1">Test gift created</h2><span class="sandbox-label">Sandbox</span></div>
  <div class="vb">
-  <div class="card"><h3 id="doneTitle">Your gift is on its way</h3><p class="note" id="doneSub" style="margin-top:-4px"></p>
-   <div class="rtabs" id="rtabs"><button data-r="giftee" class="on">Recipient's card</button><button data-r="gifter">Your receipt</button><button data-r="view">Network copy</button><button data-r="ledger">Ledger</button></div>
+  <div class="card"><h3 id="doneSub"></h3><p class="note">Payment and email delivery were simulated. Your test receipt is below.</p>
+   <dl class="test-payment">
+    <div class="line"><dt>Test gift amount</dt><dd id="doneAmount"></dd></div>
+    <div class="line"><dt>Current balance</dt><dd id="doneBalance"></dd></div>
+    <div class="line"><dt>Amount charged</dt><dd>$0</dd></div>
+    <div class="line"><dt>Receipt reference</dt><dd class="receipt-ref" id="doneReceipt"></dd></div>
+   </dl>
+   <div class="rtabs" id="rtabs"><button data-r="giftee">Recipient's card</button><button data-r="gifter" class="on">Your receipt</button><button data-r="view">Network copy</button><button data-r="ledger">Ledger</button></div>
   </div>
   <div id="rbody"></div>
-  <div class="acts"><button class="btn" data-go="merchant">Try cashing it out as a merchant</button><button class="btn" data-go="check">Check balance</button><button class="btn p" data-go="gift">Make another gift card</button></div>
+  <div class="acts"><button class="btn" data-go="merchant">Try cashing it out as a merchant</button><button class="btn" data-go="check">Check balance</button><button class="btn p" data-go="gift">Make another test gift</button></div>
  </div>
 </section>
 
@@ -634,7 +648,8 @@ $('#doDl').onclick=async()=>{const st=$('#dlStatus');st.textContent='Preparing�
 /* ---------- views & modes ---------- */
 const VIEWS={home:'#vHome',details:'#vDetails',pay:'#vPay',done:'#vDone',check:'#vCheck',merchant:'#vMerchant'};
 function show(v){for(const k in VIEWS)$(VIEWS[k]).classList.toggle('on',k===v);$('#app').inert=v!=='studio';
- if(v==='studio')requestAnimationFrame(fit);if(v==='details')renderDetails();if(v==='pay')renderPay();if(v==='check')renderCheck();if(v==='merchant')renderMerchant();window.scrollTo(0,0)}
+ if(v==='studio')requestAnimationFrame(fit);if(v==='details')renderDetails();if(v==='pay')renderPay();if(v==='check')renderCheck();if(v==='merchant')renderMerchant();window.scrollTo(0,0);
+ if(v==='pay'||v==='done')$(v==='pay'?'#payTitle':'#doneTitle').focus({preventScroll:true})}
 function setMode(m){LS.set('hgs.draft.'+mode,doc);mode=m;const d=LS.get('hgs.draft.'+m,null);doc=d&&Array.isArray(d.els)?d:tpls()[0][1]();if(m==='gift')applyTags(doc);
  sel=null;tab='templates';hist=[];hi=-1;commit();sizeSel();renderTabs();renderPanel();
  $('#studioTtl').innerHTML=m==='gift'?'Gift card<small>Step 1 of 4</small>':'Holiday card<small>Free</small>';
@@ -649,7 +664,7 @@ const money=c=>'$'+(c/100).toLocaleString('en-US',{minimumFractionDigits:c%100?2
 function applyTags(d){for(const e of d.els){if(e.tag==='amount')e.text=money(gift.amount);if(e.tag==='merchant')e.text='Hanabaranah Network'}}
 function designURL(){applyTags(doc);return renderCanvas(1).toDataURL('image/jpeg',.88)}
 const AMTS=[1000,2500,5000,10000,25000];
-function sumLines(){return`<div class="line"><span>Spend at</span><b>Hanabaranah Network</b></div><div class="line"><span>Gift amount</span><b>${money(gift.amount)}</b></div><div class="line"><span>To</span><b>${esc(gift.toName||'—')}</b></div><div class="line"><span>Delivery</span><b>${esc(gift.toEmail||'—')}</b></div><div class="line"><span>Total today</span><b>${money(gift.amount)}</b></div>`}
+function sumLines(){return`<div class="line"><span>Spend at</span><b>Hanabaranah Network</b></div><div class="line"><span>Test gift amount</span><b>${money(gift.amount)}</b></div><div class="line"><span>To</span><b>${esc(gift.toName||'—')}</b></div><div class="line"><span>Sample recipient email</span><b>${esc(gift.toEmail||'—')}</b></div><div class="line"><span>Amount charged today</span><b>$0</b></div>`}
 function renderDetails(){
  $('#amts').innerHTML=AMTS.map(a=>`<button data-amt="${a}" class="${a===gift.amount?'on':''}">${money(a)}</button>`).join('');
  $('#custom').value=AMTS.includes(gift.amount)?'':gift.amount/100;
@@ -660,10 +675,25 @@ $('#amts').onclick=ev=>{const b=ev.target.closest('[data-amt]');if(!b)return;gif
 $('#custom').oninput=ev=>{const v=Math.round(parseFloat(ev.target.value)*100);if(v>=1000&&v<=100000){gift.amount=v;$$('#amts button').forEach(x=>x.classList.toggle('on',+x.dataset.amt===v));refreshSum();$('#detErr').textContent=''}else if(ev.target.value)$('#detErr').textContent='Custom amounts run from $10 to $1,000.'};
 for(const k of['toName','toEmail','fromName','fromEmail','msg'])$('#'+k).addEventListener('input',ev=>{gift[k]=ev.target.value.slice(0,240);$('#sumLines').innerHTML=sumLines();LS.set('hgs.giftform',gift)});
 const okEmail=s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-$('#toPay').onclick=()=>{const e=$('#detErr'),bad=(id,m)=>{e.textContent=m;const f=$('#'+id);f.focus();f.scrollIntoView({block:'center',behavior:'smooth'})};if(!gift.toName.trim())return bad('toName','Add the recipient\'s name.');if(!okEmail(gift.toEmail))return bad('toEmail','Add a valid recipient email.');if(!gift.fromName.trim())return bad('fromName','Add your name.');if(!okEmail(gift.fromEmail))return bad('fromEmail','Add your email for the receipt.');e.textContent='';show('pay')};
+$('#toPay').onclick=()=>{const e=$('#detErr'),bad=(id,m)=>{e.textContent=m;const f=$('#'+id);f.focus();f.scrollIntoView({block:'center',behavior:'smooth'})};if(!$('#custom').validity.valid)return bad('custom','Enter a test amount from $10 to $1,000, with up to two decimal places.');if(!gift.toName.trim())return bad('toName','Add the recipient\'s name.');if(!okEmail(gift.toEmail))return bad('toEmail','Add a valid recipient email.');if(!gift.fromName.trim())return bad('fromName','Add your name.');if(!okEmail(gift.fromEmail))return bad('fromEmail','Add your email for the receipt.');e.textContent='';show('pay')};
 
 /* ---------- pay (simulated) & issue ---------- */
-function renderPay(){$('#paySumImg').src=$('#sumImg').src||designURL();$('#payLines').innerHTML=sumLines();$('#pEmail').value=gift.fromEmail;$('#payBtn').textContent='Pay '+money(gift.amount);$('#payBtn').disabled=false;$('#payErr').textContent=''}
+let paymentPending=false;
+function renderPay(){
+ const amount=money(gift.amount);
+ $('#payTotal').textContent=amount;
+ $('#paySumImg').src=$('#sumImg').src||designURL();
+ $('#payLines').innerHTML=sumLines();
+ $('#payBtn').textContent='Simulate '+amount+' payment';
+ $('#payStatus').textContent='';
+ $('#payErr').textContent='';
+}
+function setPaymentPending(pending){
+ paymentPending=pending;
+ $('#payBack').disabled=pending;
+ $('#payBtn').disabled=pending;
+ $('#payStatus').textContent=pending?'Creating your test gift…':'';
+}
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function sha(s){if(crypto.subtle)return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));let h=2166136261;for(const ch of s)h=Math.imul(h^ch.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(64,'0')}
 const rnd=n=>{const b=crypto.getRandomValues(new Uint8Array(n));return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
@@ -671,21 +701,40 @@ const tok=p=>p+'_'+rnd(24);
 async function append(card,kind,amount,shopId,idem){const prev=card.ledger.length?card.ledger[card.ledger.length-1].hash:'0'.repeat(64),at=new Date().toISOString();
  const hash=await sha([prev,card.id,kind,amount,card.balance,shopId||'',idem,at].join('|'));card.ledger.push({kind,amount,bal:card.balance,shop:shopId,idem,prev,hash,at});return card.ledger[card.ledger.length-1]}
 async function verify(card){let prev='0'.repeat(64);for(const r of card.ledger){if(r.prev!==prev)return false;const h=await sha([r.prev,card.id,r.kind,r.amount,r.bal,r.shop||'',r.idem,r.at].join('|'));if(h!==r.hash)return false;prev=r.hash}return true}
-$('#payBtn').onclick=async()=>{const b=$('#payBtn'),er=$('#payErr');const num=$('#pCard').value.replace(/\D/g,'');
- if(num.length<15){er.textContent='Enter a card number (the test card is filled in).';return}
- b.disabled=true;b.textContent='Processing…';await new Promise(r=>setTimeout(r,1100));
- const pi='pi_demo_'+rnd(9);const card={id:crypto.randomUUID?crypto.randomUUID():rnd(12),shop:'network',amount:gift.amount,balance:gift.amount,status:'active',created:new Date().toISOString(),
-  to:{name:gift.toName,email:gift.toEmail},from:{name:gift.fromName,email:gift.fromEmail},msg:gift.msg,img:$('#paySumImg').src,payment:pi,
-  tokens:{giftee:tok('gt'),gifter:tok('gf'),view:tok('mv')},ledger:[]};
- await append(card,'issue',card.amount,card.shop,'issue:'+pi);DB.cards.push(card);saveDB();lastCard=card.id;rtab='giftee';renderDone();show('done')};
+$('#payBtn').onclick=async()=>{
+ if(paymentPending||!$('#vPay').classList.contains('on'))return;
+ setPaymentPending(true);
+ $('#payErr').textContent='';
+ try{
+  const pi='pi_demo_'+rnd(9);
+  const card={id:crypto.randomUUID?crypto.randomUUID():rnd(12),shop:'network',amount:gift.amount,balance:gift.amount,status:'active',created:new Date().toISOString(),
+   to:{name:gift.toName,email:gift.toEmail},from:{name:gift.fromName,email:gift.fromEmail},msg:gift.msg,img:$('#paySumImg').src,payment:pi,
+   tokens:{giftee:tok('gt'),gifter:tok('gf'),view:tok('mv')},ledger:[]};
+  await append(card,'issue',card.amount,card.shop,'issue:'+pi);
+  DB.cards.push(card);
+  saveDB();
+  lastCard=card.id;
+ }catch(_){
+  $('#payErr').textContent='The test gift could not be created. Tap Simulate payment to try again.';
+  setPaymentPending(false);
+  return;
+ }
+ rtab='gifter';
+ renderDone();
+ show('done');
+ setPaymentPending(false);
+};
 
 /* ---------- done ---------- */
-let lastCard=null,rtab='giftee';
+let lastCard=null,rtab='gifter';
 const findCard=id=>DB.cards.find(c=>c.id===id);
 function qr(el,text){el.innerHTML='';if(window.QRCode){try{new QRCode(el,{text,width:132,height:132,correctLevel:QRCode.CorrectLevel.M});return}catch(_){}}el.innerHTML='<div class="qrfb">QR code appears when you\'re online. The code below works too.</div>'}
-const ROLE={giftee:['Recipient\'s card','gt',['Show at checkout to spend','Check the balance anytime'],'Only this code can spend money, and only together with the shop\'s key.'],gifter:['Buyer receipt','gf',['See the balance and history','Cannot spend the gift'],'Sent to the buyer as proof of purchase.'],view:['Network copy','mv',['Confirm the card is real','See the value before cashing out'],'Read-only. Cashing out needs the merchant\'s member key plus the recipient\'s code.']};
+const ROLE={giftee:['Recipient\'s card','gt',['Use in the merchant demo','Check the test balance'],'Redeeming test credit requires this code and a demo merchant key.'],gifter:['Buyer receipt','gf',['See the balance and history','Cannot spend the gift'],'This receipt is for the simulated payment.'],view:['Network copy','mv',['Confirm the test card exists','See the simulated balance'],'Read-only. Cashing out needs the merchant\'s member key plus the recipient\'s code.']};
 function renderDone(){const c=findCard(lastCard);if(!c)return;
- $('#doneTitle').textContent=`${money(c.amount)} for ${c.to.name}`;$('#doneSub').textContent=`Cash it out at any Hanabaranah merchant. In the live app ${c.to.email} gets the card by email and ${c.from.email} gets the receipt.`;
+ $('#doneSub').textContent=`Test gift for ${c.to.name}`;
+ $('#doneAmount').textContent=money(c.amount);
+ $('#doneBalance').textContent=money(c.balance);
+ $('#doneReceipt').textContent=c.payment;
  $$('#rtabs button').forEach(b=>b.classList.toggle('on',b.dataset.r===rtab));const R=$('#rbody');
  if(rtab==='ledger'){R.innerHTML=ledgerHTML(c);bindVerify(c);return}
  const [title,,can,note]=ROLE[rtab],code=c.tokens[rtab];
